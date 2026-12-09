@@ -25,7 +25,7 @@ import {
 const GATEWAY_URL = import.meta.env.VITE_GATEWAY_URL || '';
 
 // Helper to get auth headers
-function useApiHeaders() {
+export function useApiHeaders() {
   const { getActiveProfile } = useConnectionStore();
   const profile = getActiveProfile();
 
@@ -38,7 +38,7 @@ function useApiHeaders() {
 }
 
 // Generic fetch wrapper
-async function apiFetch<T>(
+export async function apiFetch<T>(
   endpoint: string,
   options: RequestInit & { headers: Record<string, string> }
 ): Promise<T> {
@@ -255,7 +255,7 @@ const TYPE_MAX_SCAN = 5000;
 const USER_MAX_SCAN = 10000;
 const USER_CONCURRENCY = 4;
 
-function useReadPage() {
+export function useReadPage() {
   const headers = useApiHeaders();
   const { getActiveProfile } = useConnectionStore();
   const profile = getActiveProfile();

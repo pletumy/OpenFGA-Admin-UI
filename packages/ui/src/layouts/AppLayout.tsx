@@ -6,6 +6,7 @@ import {
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  SafetyCertificateOutlined,
   SearchOutlined,
   SettingOutlined,
   TeamOutlined,
@@ -30,6 +31,11 @@ const menuItems = [
     key: '/model',
     icon: <ApartmentOutlined />,
     label: 'Authorization Model',
+  },
+  {
+    key: '/roles',
+    icon: <SafetyCertificateOutlined />,
+    label: 'Roles',
   },
   {
     key: '/tuples',

@@ -6,6 +6,7 @@ import AccessExplorerPage from '@pages/Explorer/AccessExplorerPage';
 import { HierarchyManagerPage } from '@pages/Hierarchy';
 import ModelBrowserPage from '@pages/Model/ModelBrowserPage';
 import ModelEditorPage from '@pages/Model/ModelEditorPage';
+import RoleManagementPage from '@pages/Roles/RoleManagementPage';
 import SettingsPage from '@pages/Settings/SettingsPage';
 import TupleManagerPage from '@pages/Tuples/TupleManagerPage';
 import { useConnectionStore, useHasHydrated } from '@store/connectionStore';
@@ -44,6 +45,7 @@ function App() {
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="model" element={<ModelBrowserPage />} />
         <Route path="model/edit" element={<ModelEditorPage />} />
+        <Route path="roles" element={<RoleManagementPage />} />
         <Route path="tuples" element={<TupleManagerPage />} />
         <Route path="explorer" element={<AccessExplorerPage />} />
         <Route path="hierarchy" element={<HierarchyManagerPage />} />

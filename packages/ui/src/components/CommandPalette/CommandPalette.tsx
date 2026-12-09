@@ -5,6 +5,7 @@ import {
   DashboardOutlined,
   HistoryOutlined,
   PlusOutlined,
+  SafetyCertificateOutlined,
   SearchOutlined,
   ThunderboltOutlined,
   UnorderedListOutlined,
@@ -84,6 +85,14 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
         icon: <ApartmentOutlined />,
         category: 'navigation',
         action: () => handleNavigate('/model'),
+      },
+      {
+        id: 'nav-roles',
+        title: 'Go to Roles',
+        description: 'Manage role members and permissions',
+        icon: <SafetyCertificateOutlined />,
+        category: 'navigation',
+        action: () => handleNavigate('/roles'),
       },
       {
         id: 'nav-tuples',
