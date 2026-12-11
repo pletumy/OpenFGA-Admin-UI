@@ -11,7 +11,7 @@ PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 # Configuration
 OPENFGA_PORT="${OPENFGA_PORT:-8080}"
 GATEWAY_PORT="${GATEWAY_PORT:-4000}"
-UI_PORT="${UI_PORT:-3000}"
+UI_PORT="${UI_PORT:-5173}"
 
 # Colors
 RED='\033[0;31m'
@@ -93,7 +93,7 @@ start_gateway() {
     log_info "Starting Gateway on port $GATEWAY_PORT..."
     
     cd "$PROJECT_ROOT/packages/gateway"
-    nohup bun run --watch src/index.ts > "$GATEWAY_LOG" 2>&1 &
+    nohup bun run --env-file=../../.env --watch src/index.ts > "$GATEWAY_LOG" 2>&1 &
     GATEWAY_PID=$!
     disown $GATEWAY_PID 2>/dev/null || true
     

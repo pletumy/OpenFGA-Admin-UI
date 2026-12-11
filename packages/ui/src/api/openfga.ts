@@ -21,6 +21,7 @@ import {
   scanTuples,
   type TupleSearch,
 } from '@utils/tuples';
+import { toApiError } from './session';
 
 const GATEWAY_URL = import.meta.env.VITE_GATEWAY_URL || '';
 
@@ -52,10 +53,7 @@ export async function apiFetch<T>(
 
   const response = await fetch(`${GATEWAY_URL}${endpoint}`, options);
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ message: 'Request failed' }));
-    throw new Error(error.message || `HTTP ${response.status}`);
-  }
+  if (!response.ok) throw await toApiError(response);
 
   return response.json();
 }

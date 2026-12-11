@@ -1,7 +1,14 @@
 import { DeleteOutlined, PlusOutlined, TableOutlined } from '@ant-design/icons';
 import { useAuthorizationModel } from '@api/openfga';
 import { useApplyTuples, useRoleData } from '@api/roles';
-import { EVERYONE, memberTuple, permsToTuples, supportedRelations } from '@utils/roles';
+import { UserCell } from '@components/User/UserCell';
+import {
+  EVERYONE,
+  memberTuple,
+  permsToTuples,
+  supportedRelations,
+  usersWithManyRoles,
+} from '@utils/roles';
 import {
   Alert,
   App,
@@ -120,11 +127,34 @@ export default function RoleManagementPage() {
 
   const visibleRoles = roles.filter((r) => r.toLowerCase().includes(query.trim().toLowerCase()));
   const members = data.members.get(selected) ?? [];
+  const roleOf = new Map<string, string>();
+  for (const [code, users] of data.members) for (const user of users) roleOf.set(user, code);
+  const multiRole = usersWithManyRoles(data.members);
   const isEveryone = selected === EVERYONE;
   const knownRole = data.roles.includes(selected);
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      {multiRole.size > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          title={`${multiRole.size} ${multiRole.size === 1 ? 'user holds' : 'users hold'} more than one role`}
+          description={
+            <Space orientation="vertical" size={4}>
+              <Text type="secondary">
+                A user should have one role. Remove the extra ones from the role's Members tab.
+              </Text>
+              {[...multiRole].map(([user, userRoles]) => (
+                <span key={user} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <UserCell subject={user} />
+                  <Text>{userRoles.join(', ')}</Text>
+                </span>
+              ))}
+            </Space>
+          }
+        />
+      )}
       <Card size="small">
         <Space style={{ width: '100%', justifyContent: 'space-between' }} wrap>
           <div>
@@ -235,7 +265,9 @@ export default function RoleManagementPage() {
                       {
                         key: 'members',
                         label: `Members (${members.length})`,
-                        children: <MembersTab roleCode={selected} members={members} />,
+                        children: (
+                          <MembersTab roleCode={selected} members={members} roleOf={roleOf} />
+                        ),
                       },
                     ]),
                 {

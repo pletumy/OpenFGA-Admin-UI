@@ -1,19 +1,12 @@
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PlusOutlined, WarningOutlined } from '@ant-design/icons';
+import { useDirectoryUser } from '@api/directory';
 import { useApplyTuples, useFindUserRoles } from '@api/roles';
+import { ApiError } from '@api/session';
+import { UserCell } from '@components/User/UserCell';
+import { UserPicker } from '@components/User/UserPicker';
 import { memberTuple } from '@utils/roles';
 import { normalizeUser } from '@utils/tuples';
-import {
-  App,
-  Button,
-  Empty,
-  Input,
-  Modal,
-  Popconfirm,
-  Select,
-  Space,
-  Table,
-  Typography,
-} from 'antd';
+import { App, Button, Empty, Input, Modal, Popconfirm, Space, Table, Tag, Typography } from 'antd';
 import { useMemo, useState } from 'react';
 
 const { Text } = Typography;
@@ -21,9 +14,27 @@ const { Text } = Typography;
 interface MembersTabProps {
   roleCode: string;
   members: string[];
+  /** `user:<uuid>` -> role code, for every role in the store. */
+  roleOf: Map<string, string>;
 }
 
-export function MembersTab({ roleCode, members }: MembersTabProps) {
+/** The app DB and OpenFGA disagree on this user's role (OpenFGA is the source of truth). */
+function DriftTag({ user, roleCode }: { user: string; roleCode: string }) {
+  const { data } = useDirectoryUser(user);
+  if (!data?.role_code || data.role_code === roleCode) return null;
+  return (
+    <Tag
+      color="warning"
+      variant="filled"
+      icon={<WarningOutlined />}
+      style={{ marginInlineStart: 8 }}
+    >
+      app DB: {data.role_code}
+    </Tag>
+  );
+}
+
+export function MembersTab({ roleCode, members, roleOf }: MembersTabProps) {
   const { message } = App.useApp();
   const apply = useApplyTuples();
   const findRoles = useFindUserRoles();
@@ -51,7 +62,11 @@ export function MembersTab({ roleCode, members }: MembersTabProps) {
       setAdding([]);
       setConflicts(null);
     } catch (error) {
-      message.error(`Failed to add members: ${(error as Error).message}`);
+      if (error instanceof ApiError && error.code === 'ONE_ROLE_VIOLATION') {
+        message.error('A user can hold only one role. Use Move to switch roles.');
+      } else {
+        message.error(`Failed to add members: ${(error as Error).message}`);
+      }
     }
   };
 
@@ -84,16 +99,7 @@ export function MembersTab({ roleCode, members }: MembersTabProps) {
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Space.Compact style={{ width: '100%' }}>
-        <Select
-          mode="tags"
-          open={false}
-          value={adding}
-          onChange={setAdding}
-          tokenSeparators={[',', ' ', '\n']}
-          placeholder="Paste user ids: user:<uuid> or just the uuid"
-          style={{ width: '100%' }}
-          suffixIcon={null}
-        />
+        <UserPicker value={adding} onChange={setAdding} roleOf={roleOf} currentRole={roleCode} />
         <Button
           type="primary"
           icon={<PlusOutlined />}
@@ -129,7 +135,12 @@ export function MembersTab({ roleCode, members }: MembersTabProps) {
           {
             title: `Members (${members.length})`,
             key: 'user',
-            render: (_, user: string) => <Text code>{user}</Text>,
+            render: (_, user: string) => (
+              <span style={{ display: 'flex', alignItems: 'center' }}>
+                <UserCell subject={user} />
+                <DriftTag user={user} roleCode={roleCode} />
+              </span>
+            ),
           },
           {
             title: '',
@@ -164,9 +175,6 @@ export function MembersTab({ roleCode, members }: MembersTabProps) {
           <Button key="cancel" onClick={() => setConflicts(null)}>
             Cancel
           </Button>,
-          <Button key="both" loading={apply.isPending} onClick={() => write(toAdd)}>
-            Add anyway
-          </Button>,
           <Button
             key="move"
             type="primary"
@@ -179,12 +187,12 @@ export function MembersTab({ roleCode, members }: MembersTabProps) {
       >
         <Space orientation="vertical" size={4}>
           <Text type="secondary">
-            csops expects one role per user. Move removes their other roles, Add anyway keeps both.
+            A user can hold only one role. Move removes their current role and adds {roleCode}.
           </Text>
           {conflicts &&
             Object.entries(conflicts).map(([user, roles]) => (
               <Text key={user}>
-                <Text code>{user}</Text> holds {roles.join(', ')}
+                <UserCell subject={user} /> holds {roles.join(', ')}
               </Text>
             ))}
         </Space>

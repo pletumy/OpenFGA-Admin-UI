@@ -5,7 +5,7 @@
       "ignoreBinaries": ["tail"]
     },
     "packages/ui": {},
-    "packages/gateway": {},
+    "packages/gateway": { "entry": ["test-setup.ts"] },
     "packages/shared": {}
   }
 }

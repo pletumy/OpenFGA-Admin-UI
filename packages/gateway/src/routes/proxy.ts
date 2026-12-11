@@ -1,6 +1,16 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { currentUser } from '../auth/middleware';
 import { withRetry } from '../middleware';
+import { openfgaFetch, resolveConnection } from '../openfga/connection';
+import {
+  findViolations,
+  lockUsers,
+  type ReadResult,
+  readUserRoles,
+  type TupleKeyLike,
+  usersAddingRoles,
+} from '../openfga/roleGuard';
 import { logger } from '../utils/logger';
 
 export const proxyRoutes = new Hono();
@@ -39,15 +49,7 @@ function isPathAllowed(path: string): boolean {
 
 // Proxy middleware for all methods
 proxyRoutes.all('/*', async (c) => {
-  const openfgaUrl = c.req.header('x-openfga-url');
-  const storeId = c.req.header('x-openfga-store-id');
-  const authorization = c.req.header('authorization');
-
-  if (!openfgaUrl || !storeId) {
-    throw new HTTPException(400, {
-      message: 'Missing required headers: x-openfga-url and x-openfga-store-id',
-    });
-  }
+  const { url: openfgaUrl, storeId, authorization } = resolveConnection(c);
 
   const path = c.req.path.replace('/api/openfga', '');
 
@@ -78,10 +80,77 @@ proxyRoutes.all('/*', async (c) => {
     };
 
     // Add body for non-GET requests
+    let body = '';
     if (method !== 'GET' && method !== 'HEAD') {
-      const body = await c.req.text();
+      body = await c.req.text();
       if (body) {
         requestInit.body = body;
+      }
+    }
+
+    // One role per user: checked and written under a per-user lock.
+    if (method === 'POST' && /^\/stores\/[^/]+\/write$/.test(path) && body) {
+      let parsed: {
+        writes?: { tuple_keys?: TupleKeyLike[] };
+        deletes?: { tuple_keys?: TupleKeyLike[] };
+      } = {};
+      try {
+        parsed = JSON.parse(body);
+      } catch {
+        // let OpenFGA report the malformed body
+      }
+      const writes = parsed.writes?.tuple_keys ?? [];
+      const deletes = parsed.deletes?.tuple_keys ?? [];
+      const users = usersAddingRoles(writes, deletes);
+      const actor = currentUser(c)?.email ?? 'anonymous';
+      const audit = { actor, writes: writes.length, deletes: deletes.length, storeId };
+
+      const release = users.length > 0 ? await lockUsers(users) : () => {};
+      try {
+        if (users.length > 0) {
+          const read = async (payload: unknown): Promise<ReadResult> => {
+            const res = await openfgaFetch(`${openfgaUrl}/stores/${storeId}/read`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(authorization ? { Authorization: authorization } : {}),
+              },
+              body: JSON.stringify(payload),
+              signal: AbortSignal.timeout(10_000),
+            });
+            if (!res.ok) throw new Error(`OpenFGA read failed: HTTP ${res.status}`);
+            return (await res.json()) as ReadResult;
+          };
+          const existing = new Map<string, string[]>();
+          for (const user of users) existing.set(user, await readUserRoles(read, user));
+          const violations = findViolations(writes, deletes, existing);
+          if (violations.length > 0) {
+            logger.warn(
+              { ...audit, violations: violations.length },
+              'Write rejected: one role per user'
+            );
+            return c.json(
+              {
+                message: `ONE_ROLE_VIOLATION: ${violations.map((v) => v.user).join(', ')} already hold a role`,
+                error: {
+                  message: 'A user can hold only one role',
+                  code: 'ONE_ROLE_VIOLATION',
+                  details: violations,
+                },
+              },
+              409
+            );
+          }
+        }
+        const upstream = await withRetry(
+          () => openfgaFetch(`${openfgaUrl}${path}`, requestInit),
+          { maxRetries: 3, retryableStatuses: [429, 503, 502, 504] },
+          c.req.header('X-Request-ID') || 'unknown'
+        );
+        logger.info({ ...audit, status: upstream.status }, 'Tuple write');
+        return c.json(await upstream.json(), upstream.status as 200);
+      } finally {
+        release();
       }
     }
 
@@ -96,7 +165,7 @@ proxyRoutes.all('/*', async (c) => {
 
     // Use retry middleware for resilient requests
     const response = await withRetry(
-      () => fetch(url.toString(), requestInit),
+      () => openfgaFetch(url.toString(), requestInit),
       {
         maxRetries: 3,
         retryableStatuses: [429, 409, 503, 502, 504],

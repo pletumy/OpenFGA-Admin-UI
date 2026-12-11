@@ -10,6 +10,7 @@ import {
   permsToTuples,
   roleOfSubject,
   supportedRelations,
+  usersWithManyRoles,
   validateRoleCode,
 } from './roles';
 
@@ -105,5 +106,18 @@ describe('helpers', () => {
     expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
     expect(humanize('can_view_all')).toBe('View all');
     expect(humanize('revenue_plans')).toBe('Revenue plans');
+  });
+});
+
+describe('usersWithManyRoles', () => {
+  test('lists only users that hold more than one role', () => {
+    const members = new Map([
+      ['CS', ['user:a', 'user:b']],
+      ['BD', ['user:b', 'user:c']],
+    ]);
+    expect(usersWithManyRoles(members)).toEqual(new Map([['user:b', ['CS', 'BD']]]));
+  });
+  test('empty when every user has one role', () => {
+    expect(usersWithManyRoles(new Map([['CS', ['user:a']]])).size).toBe(0);
   });
 });

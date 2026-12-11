@@ -2,7 +2,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
+import { config } from '../config';
 import { logger } from '../utils/logger';
 
 // Schema for connection profile
@@ -107,6 +109,12 @@ function writeConfig(config: AppConfig): void {
 
 // Create Hono router
 export const configRoutes = new Hono();
+
+// Env mode: connection profiles (and their tokens) are not used, nothing to read or write.
+configRoutes.use('*', async (_c, next) => {
+  if (config.envMode) throw new HTTPException(404, { message: 'Disabled in env mode' });
+  await next();
+});
 
 /**
  * GET /api/config

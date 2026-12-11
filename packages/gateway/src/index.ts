@@ -2,13 +2,18 @@ import { Hono } from 'hono';
 import { serveStatic } from 'hono/bun';
 import { cors } from 'hono/cors';
 import { logger as honoLogger } from 'hono/logger';
+import { requireAuth } from './auth/middleware';
+import { authRoutes } from './auth/routes';
 import { config } from './config';
+import { createPgDirectoryDb } from './directory/db';
+import { createDirectoryRoutes } from './directory/routes';
 import {
   getMetrics,
   metricsMiddleware,
   rateLimitMiddleware,
   requestIdMiddleware,
 } from './middleware';
+import { storeRoutes } from './openfga/routes';
 import { configRoutes } from './routes/config';
 import { consoleRoutes } from './routes/console';
 import { healthRoutes } from './routes/health';
@@ -35,6 +40,9 @@ app.use(
 
 // Request logging
 app.use('*', honoLogger());
+
+// Authentication: every /api route except the login flow needs a session
+app.use('*', requireAuth);
 
 // Rate limiting for API routes (100 requests per minute)
 app.use(
@@ -65,6 +73,9 @@ app.onError((err, c) => {
 
 // Routes
 app.route('/health', healthRoutes);
+app.route('/api/auth', authRoutes);
+app.route('/api/stores', storeRoutes);
+app.route('/api/directory', createDirectoryRoutes(createPgDirectoryDb()));
 app.route('/api/config', configRoutes);
 app.route('/api/console', consoleRoutes);
 app.route('/api/console/hierarchy', hierarchyRoutes);

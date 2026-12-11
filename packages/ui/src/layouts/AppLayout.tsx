@@ -12,6 +12,7 @@ import {
   TeamOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons';
+import { signOut, useSession } from '@api/session';
 import CommandPalette from '@components/CommandPalette/CommandPalette';
 import { useConnectionStore } from '@store/connectionStore';
 import { Avatar, Breadcrumb, Button, Dropdown, Layout, Menu, Space, Typography, theme } from 'antd';
@@ -73,7 +74,8 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { token } = theme.useToken();
-  const { getActiveProfile, disconnect } = useConnectionStore();
+  const { getActiveProfile, disconnect, envMode } = useConnectionStore();
+  const { data: session } = useSession();
 
   const activeProfile = getActiveProfile();
 
@@ -101,6 +103,10 @@ export default function AppLayout() {
   };
 
   const handleLogout = () => {
+    if (envMode) {
+      signOut();
+      return;
+    }
     disconnect();
     navigate('/connect');
   };
@@ -109,8 +115,8 @@ export default function AppLayout() {
     {
       key: 'profile',
       icon: <SettingOutlined />,
-      label: 'Connection Settings',
-      onClick: () => navigate('/connect'),
+      label: envMode ? 'Switch store' : 'Connection Settings',
+      onClick: () => navigate(envMode ? '/stores' : '/connect'),
     },
     {
       type: 'divider' as const,
@@ -118,7 +124,7 @@ export default function AppLayout() {
     {
       key: 'logout',
       icon: <LogoutOutlined />,
-      label: 'Disconnect',
+      label: envMode ? `Sign out${session?.user ? ` (${session.user.email})` : ''}` : 'Disconnect',
       onClick: handleLogout,
     },
   ];

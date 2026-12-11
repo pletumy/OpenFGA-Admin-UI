@@ -7,6 +7,7 @@ import {
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
+import { openfgaFetch, resolveConnection } from '../openfga/connection';
 import { logger } from '../utils/logger';
 
 export const hierarchyRoutes = new Hono();
@@ -30,7 +31,7 @@ async function getCurrentModel(
     url = `${openfgaUrl}/stores/${storeId}/authorization-models?page_size=1`;
   }
 
-  const response = await fetch(url, {
+  const response = await openfgaFetch(url, {
     headers: { 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(10000),
   });
@@ -82,7 +83,7 @@ async function readTuples(
     body.continuation_token = continuationToken;
   }
 
-  const response = await fetch(`${openfgaUrl}/stores/${storeId}/read`, {
+  const response = await openfgaFetch(`${openfgaUrl}/stores/${storeId}/read`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -126,7 +127,7 @@ async function writeTuples(
     };
   }
 
-  const response = await fetch(`${openfgaUrl}/stores/${storeId}/write`, {
+  const response = await openfgaFetch(`${openfgaUrl}/stores/${storeId}/write`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -164,7 +165,7 @@ async function batchCheck(
   storeId: string,
   checks: Array<{ user: string; relation: string; object: string }>
 ): Promise<Map<string, boolean>> {
-  const response = await fetch(`${openfgaUrl}/stores/${storeId}/batch-check`, {
+  const response = await openfgaFetch(`${openfgaUrl}/stores/${storeId}/batch-check`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -246,15 +247,8 @@ const CACHE_TTL = 60000; // 1 minute
  * Returns inferred hierarchy edges from the current model
  */
 hierarchyRoutes.get('/spec', async (c) => {
-  const openfgaUrl = c.req.header('x-openfga-url');
-  const storeId = c.req.header('x-openfga-store-id');
+  const { url: openfgaUrl, storeId } = resolveConnection(c);
   const modelId = c.req.header('x-openfga-model-id');
-
-  if (!openfgaUrl || !storeId) {
-    throw new HTTPException(400, {
-      message: 'Missing required headers: x-openfga-url and x-openfga-store-id',
-    });
-  }
 
   // Check cache
   if (
@@ -283,15 +277,8 @@ hierarchyRoutes.get('/spec', async (c) => {
  * List available scope objects for an edge that supports scoped discovery
  */
 hierarchyRoutes.post('/list-scope-options', async (c) => {
-  const openfgaUrl = c.req.header('x-openfga-url');
-  const storeId = c.req.header('x-openfga-store-id');
+  const { url: openfgaUrl, storeId } = resolveConnection(c);
   const modelId = c.req.header('x-openfga-model-id');
-
-  if (!openfgaUrl || !storeId) {
-    throw new HTTPException(400, {
-      message: 'Missing required headers: x-openfga-url and x-openfga-store-id',
-    });
-  }
 
   const body = await c.req.json();
   const parsed = listScopeOptionsSchema.safeParse(body);
@@ -362,7 +349,7 @@ async function listChanges(
   if (pageSize) params.set('page_size', String(pageSize));
   if (continuationToken) params.set('continuation_token', continuationToken);
 
-  const response = await fetch(`${openfgaUrl}/stores/${storeId}/changes?${params}`, {
+  const response = await openfgaFetch(`${openfgaUrl}/stores/${storeId}/changes?${params}`, {
     method: 'GET',
     headers: { 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(30000),
@@ -390,15 +377,8 @@ async function listChanges(
  * List parent objects for a hierarchy edge
  */
 hierarchyRoutes.post('/list-parents', async (c) => {
-  const openfgaUrl = c.req.header('x-openfga-url');
-  const storeId = c.req.header('x-openfga-store-id');
+  const { url: openfgaUrl, storeId } = resolveConnection(c);
   const modelId = c.req.header('x-openfga-model-id');
-
-  if (!openfgaUrl || !storeId) {
-    throw new HTTPException(400, {
-      message: 'Missing required headers: x-openfga-url and x-openfga-store-id',
-    });
-  }
 
   const body = await c.req.json();
   const parsed = listParentsSchema.safeParse(body);
@@ -486,15 +466,8 @@ hierarchyRoutes.post('/list-parents', async (c) => {
  * List children for a specific parent
  */
 hierarchyRoutes.post('/list-children', async (c) => {
-  const openfgaUrl = c.req.header('x-openfga-url');
-  const storeId = c.req.header('x-openfga-store-id');
+  const { url: openfgaUrl, storeId } = resolveConnection(c);
   const modelId = c.req.header('x-openfga-model-id');
-
-  if (!openfgaUrl || !storeId) {
-    throw new HTTPException(400, {
-      message: 'Missing required headers: x-openfga-url and x-openfga-store-id',
-    });
-  }
 
   const body = await c.req.json();
   const parsed = listChildrenSchema.safeParse(body);
@@ -552,15 +525,8 @@ hierarchyRoutes.post('/list-children', async (c) => {
  * Add children to a parent
  */
 hierarchyRoutes.post('/add', async (c) => {
-  const openfgaUrl = c.req.header('x-openfga-url');
-  const storeId = c.req.header('x-openfga-store-id');
+  const { url: openfgaUrl, storeId } = resolveConnection(c);
   const modelId = c.req.header('x-openfga-model-id');
-
-  if (!openfgaUrl || !storeId) {
-    throw new HTTPException(400, {
-      message: 'Missing required headers: x-openfga-url and x-openfga-store-id',
-    });
-  }
 
   const body = await c.req.json();
   const parsed = addChildrenSchema.safeParse(body);
@@ -679,15 +645,8 @@ hierarchyRoutes.post('/add', async (c) => {
  * Remove children from a parent
  */
 hierarchyRoutes.post('/remove', async (c) => {
-  const openfgaUrl = c.req.header('x-openfga-url');
-  const storeId = c.req.header('x-openfga-store-id');
+  const { url: openfgaUrl, storeId } = resolveConnection(c);
   const modelId = c.req.header('x-openfga-model-id');
-
-  if (!openfgaUrl || !storeId) {
-    throw new HTTPException(400, {
-      message: 'Missing required headers: x-openfga-url and x-openfga-store-id',
-    });
-  }
 
   const body = await c.req.json();
   const parsed = removeChildrenSchema.safeParse(body);

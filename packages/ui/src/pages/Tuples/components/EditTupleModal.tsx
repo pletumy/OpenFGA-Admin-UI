@@ -1,4 +1,6 @@
+import { uuidOfSubject } from '@api/directory';
 import { useAuthorizationModel, useUpdateTuple } from '@api/openfga';
+import { UserCell } from '@components/User/UserCell';
 import type { TupleKey } from '@openfga-admin/shared';
 import { planTupleUpdate, relationsOfType, subjectHints, typeOf } from '@utils/tuples';
 import { Alert, App, AutoComplete, Form, Input, Modal, Select } from 'antd';
@@ -119,7 +121,14 @@ export function EditTupleModal({ tuple, onClose }: EditTupleModalProps) {
             }))}
           />
         </Form.Item>
-        <Form.Item name="user" label="User" rules={[{ required: true, message: 'Required' }]}>
+        <Form.Item
+          name="user"
+          label="User"
+          rules={[{ required: true, message: 'Required' }]}
+          extra={
+            values?.user && uuidOfSubject(values.user) ? <UserCell subject={values.user} /> : null
+          }
+        >
           <AutoComplete
             options={(objectType ? subjectHints(model, objectType, values?.relation) : []).map(
               (h) => ({ value: h, label: h })

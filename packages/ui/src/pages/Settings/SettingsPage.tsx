@@ -40,7 +40,7 @@ dayjs.extend(relativeTime);
 
 const { Text, Paragraph } = Typography;
 
-export default function SettingsPage() {
+function ManualSettings() {
   const { message } = App.useApp();
   const { getActiveProfile, updateProfile, syncFromGateway } = useConnectionStore();
   const { isSyncing, lastSyncError } = useSyncStatus();
@@ -499,5 +499,19 @@ export default function SettingsPage() {
         </Space>
       </Card>
     </Space>
+  );
+}
+
+export default function SettingsPage() {
+  const envMode = useConnectionStore((state) => state.envMode);
+  const profile = useConnectionStore((state) => state.envStore);
+  if (!envMode) return <ManualSettings />;
+  return (
+    <Card title="Connection">
+      <Paragraph>
+        The OpenFGA URL and token are set by the server, so there is nothing to configure here.
+      </Paragraph>
+      <Text type="secondary">Current store: {profile?.name}</Text>
+    </Card>
   );
 }

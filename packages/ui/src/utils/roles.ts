@@ -126,3 +126,12 @@ export async function scanTupleKeys(
   );
   return res.tuples.map((t) => t.key);
 }
+
+/** Users that hold more than one role (data written before the one-role rule existed). */
+export function usersWithManyRoles(members: Map<string, string[]>): Map<string, string[]> {
+  const roles = new Map<string, string[]>();
+  for (const [role, users] of members) {
+    for (const user of new Set(users)) roles.set(user, [...(roles.get(user) ?? []), role]);
+  }
+  return new Map([...roles].filter(([, r]) => r.length > 1));
+}

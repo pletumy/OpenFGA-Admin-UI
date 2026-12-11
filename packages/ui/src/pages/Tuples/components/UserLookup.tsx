@@ -1,5 +1,6 @@
 import { SearchOutlined } from '@ant-design/icons';
 import { useUserTuples } from '@api/openfga';
+import { UserCell } from '@components/User/UserCell';
 import type { AuthorizationModel, TupleKey } from '@openfga-admin/shared';
 import { idOf, normalizeUser } from '@utils/tuples';
 import { Alert, Card, Collapse, Empty, Input, Space, Spin, Switch, Typography } from 'antd';
@@ -65,9 +66,10 @@ export function UserLookup({
         />
         {normalized && (
           <Space style={{ marginTop: 8 }} size="large" wrap>
-            <Text type="secondary">
-              Searching every object type for <Text code>{normalized}</Text>
-            </Text>
+            <Space size={8}>
+              <Text type="secondary">Searching every object type for</Text>
+              <UserCell subject={normalized} />
+            </Space>
             <Space size={8}>
               <Switch size="small" checked={showOrphans} onChange={onShowOrphans} />
               <Text type="secondary" className="tuple-count">

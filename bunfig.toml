@@ -13,3 +13,6 @@ dir = "~/.bun/install/cache"
 [install.lockfile]
 # Save the lockfile
 save = true
+
+[test]
+preload = ["./packages/gateway/test-setup.ts"]

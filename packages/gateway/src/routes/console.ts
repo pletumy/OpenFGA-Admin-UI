@@ -1,10 +1,18 @@
 import { transformer } from '@openfga/syntax-transformer';
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
+import { config } from '../config';
 import { logger } from '../utils/logger';
 
 export const consoleRoutes = new Hono();
+
+const blockInEnvMode: MiddlewareHandler = async (_c, next) => {
+  if (config.envMode) {
+    throw new HTTPException(403, { message: 'Connection is configured by the server' });
+  }
+  await next();
+};
 
 // Static manifest for Phase 1 (will be derived from model in Phase 2)
 const defaultManifest = {
@@ -75,6 +83,12 @@ const defaultManifest = {
 consoleRoutes.get('/manifest', (c) => {
   return c.json(defaultManifest);
 });
+
+// In env mode the OpenFGA URL is fixed: these URL-taking helpers would let a client aim the
+// gateway at any host, so they are closed.
+consoleRoutes.use('/discover-stores', blockInEnvMode);
+consoleRoutes.use('/discover-models', blockInEnvMode);
+consoleRoutes.use('/test-connection', blockInEnvMode);
 
 // GET /api/console/discover-stores?url=<openfga-url>
 // Discover stores from an OpenFGA instance (used during connection setup)

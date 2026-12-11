@@ -1,3 +1,5 @@
+import { uuidOfSubject } from '@api/directory';
+import { UserCell } from '@components/User/UserCell';
 import { type SubjectKind, subjectKind } from '@utils/tuples';
 import { Tag, Tooltip, theme } from 'antd';
 import './SubjectTag.css';
@@ -74,7 +76,10 @@ function RefTag({ value, kind, onOpen }: RefTagProps) {
 }
 
 export function SubjectTag({ value, onOpen }: { value: string; onOpen?: () => void }) {
-  return <RefTag value={value} kind={subjectKind(value)} onOpen={onOpen} />;
+  const kind = subjectKind(value);
+  // A plain user (`user:<uuid>`) is shown as the person; usersets and wildcards stay as tags.
+  if (kind === 'user' && uuidOfSubject(value)) return <UserCell subject={value} />;
+  return <RefTag value={value} kind={kind} onOpen={onOpen} />;
 }
 
 export function ObjectTag({ value, onOpen }: { value: string; onOpen?: () => void }) {

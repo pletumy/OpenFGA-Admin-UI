@@ -31,6 +31,12 @@ interface ConnectionState {
   _isSyncing: boolean;
   _lastSyncError: string | null;
 
+  // Env mode: the gateway owns URL + token, the user only picks a store
+  envMode: boolean;
+  envStore: { id: string; name: string } | null;
+  enableEnvMode: () => void;
+  selectEnvStore: (store: { id: string; name: string }) => void;
+
   // Current connection
   isConnected: boolean;
   activeProfileId: string | null;
@@ -76,10 +82,24 @@ export const useConnectionStore = create<ConnectionState>()(
       _lastSyncError: null,
 
       // Connection state
+      envMode: false,
+      envStore: null,
       isConnected: false,
       activeProfileId: null,
       profiles: [],
       recentItems: [],
+
+      enableEnvMode: () => {
+        // Profiles (and their tokens) from the manual flow must not linger in the browser.
+        set((state) => ({
+          envMode: true,
+          profiles: [],
+          activeProfileId: null,
+          isConnected: !!state.envStore,
+        }));
+      },
+
+      selectEnvStore: (store) => set({ envStore: store, isConnected: true }),
 
       connect: (profileId: string) => {
         const profile = get().profiles.find((p) => p.id === profileId);
@@ -96,6 +116,10 @@ export const useConnectionStore = create<ConnectionState>()(
       },
 
       disconnect: () => {
+        if (get().envMode) {
+          set({ envStore: null, isConnected: false });
+          return;
+        }
         set({ isConnected: false, activeProfileId: null });
         // Sync connection state to gateway
         get().syncToGateway();
@@ -172,6 +196,21 @@ export const useConnectionStore = create<ConnectionState>()(
 
       getActiveProfile: () => {
         const state = get();
+        if (state.envMode) {
+          if (!state.envStore) return null;
+          const now = new Date(0).toISOString();
+          // Synthetic profile: `openfgaApiUrl: 'env'` is only a marker, the gateway ignores it.
+          return {
+            id: 'env',
+            name: state.envStore.name,
+            openfgaApiUrl: 'env',
+            storeId: state.envStore.id,
+            modelSelectionMode: 'latest',
+            authMethod: 'none',
+            createdAt: now,
+            updatedAt: now,
+          } satisfies ConnectionProfile;
+        }
         const profile = state.profiles.find((p) => p.id === state.activeProfileId);
         // Validate profile has required fields
         if (profile?.openfgaApiUrl && profile.storeId) {
@@ -209,6 +248,7 @@ export const useConnectionStore = create<ConnectionState>()(
 
       // Sync from gateway (pull)
       syncFromGateway: async () => {
+        if (get().envMode) return;
         set({ _isSyncing: true, _lastSyncError: null });
         try {
           const config: AppConfig = await fetchConfig();
@@ -231,6 +271,7 @@ export const useConnectionStore = create<ConnectionState>()(
       // Sync to gateway (push)
       syncToGateway: async () => {
         const state = get();
+        if (state.envMode) return;
         try {
           await patchConfig({
             profiles: state.profiles,
@@ -250,28 +291,14 @@ export const useConnectionStore = create<ConnectionState>()(
       partialize: (state) => ({
         profiles: state.profiles,
         recentItems: state.recentItems,
+        envStore: state.envStore,
         // Also persist active connection so it survives refresh
         isConnected: state.isConnected,
         activeProfileId: state.activeProfileId,
       }),
       onRehydrateStorage: () => (state) => {
         // Called when localStorage is loaded
-        if (state) {
-          state.setHasHydrated(true);
-          // Validate the persisted connection is still valid
-          if (state.isConnected && state.activeProfileId) {
-            const profile = state.profiles.find((p) => p.id === state.activeProfileId);
-            if (!profile || !profile.openfgaApiUrl || !profile.storeId) {
-              // Invalid state, disconnect
-              state.disconnect();
-            }
-          }
-          // Try to sync from gateway on load (gateway has priority)
-          state.syncFromGateway().catch(() => {
-            // If gateway is unavailable, use local storage data
-            console.warn('Gateway unavailable, using local storage');
-          });
-        }
+        if (state) state.setHasHydrated(true);
       },
     }
   )

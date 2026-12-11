@@ -51,7 +51,7 @@ bun install
 bun run dev
 
 # Or run them separately
-bun run dev:ui      # UI at http://localhost:3000
+bun run dev:ui      # UI at http://localhost:5173
 bun run dev:gateway # Gateway at http://localhost:4000
 ```
 
@@ -72,11 +72,15 @@ openfga-admin-ui/
 
 ### Gateway Environment Variables
 
-Create a `.env` file in the root or `packages/gateway`:
+Create a `.env` file in the repo root (see `.env.example`: Authentik login, fixed OpenFGA URL/token,
+read-only csops database, one-role rule). With `OPENFGA_API_URL` set the UI skips the connection
+wizard: sign in, pick a store, done. Without it the gateway keeps the manual connection flow.
+
+Basic settings:
 
 ```env
 PORT=4000
-CORS_ORIGIN=http://localhost:3000
+CORS_ORIGIN=http://localhost:5173
 LOG_LEVEL=info
 NODE_ENV=development
 ```
